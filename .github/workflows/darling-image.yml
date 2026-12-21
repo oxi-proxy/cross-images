@@ -1,0 +1,60 @@
+name: Darling image
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darling-publish
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/oxi-proxy/darling
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Fetch the ClashRS cross image and test runner
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: oxi-proxy/clash-rs
+          ref: ccc6c46e6f14a81c2a8196f266cbf3f2f5b246bc
+          sparse-checkout: .github/darling
+          path: clash-rs
+          persist-credentials: false
+      - name: Resolve the newest Darling nightly
+        run: python3 darling/nightly.py | tee -a "$GITHUB_ENV"
+      - name: Build the Linux amd64 image
+        run: |
+          docker build --pull -t "$IMAGE:$VERSION" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --build-arg DARLING_DATE --build-arg DARLING_COMMIT \
+            --build-arg DARLING_HOST_SHA256 --build-arg DARLING_MACHO_SHA256 \
+            clash-rs/.github/darling
+      - name: Compile and run a Rust test in Darling
+        run: bash darling/smoke.sh "$IMAGE:$VERSION"
+      - name: Publish the tested version and latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$IMAGE:$VERSION"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION" >> "$GITHUB_STEP_SUMMARY"
