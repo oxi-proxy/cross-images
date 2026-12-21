@@ -1,0 +1,26 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 2f0cead..da83ecb 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -250,7 +250,7 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
+ 
+ [[package]]
+ name = "cross"
+-version = "0.2.5"
++version = "0.3.0"
+ dependencies = [
+  "clap",
+  "color-eyre",
+diff --git a/Cargo.toml b/Cargo.toml
+index 27fa0da..9f05882 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -6,7 +6,7 @@ keywords = ["cross", "compilation", "testing", "tool"]
+ license = "MIT OR Apache-2.0"
+ name = "cross"
+ repository = "https://github.com/cross-rs/cross"
+-version = "0.2.5"
++version = "0.3.0"
+ edition = "2024"
+ include = [
+   "src/**/*",
